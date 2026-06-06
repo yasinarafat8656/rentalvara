@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <title>হাউস ম্যানেজমেন্ট</title>
+    <style>
+        /* হোভার ইফেক্ট: মাউস নিলে ডিপ হবে */
+        .btn-hover:hover {
+            background-color: #334155 !important;
+            transition: 0.3s;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen p-4">
+
+    <div id="landingPage" class="max-w-sm mx-auto mt-20 text-center">
+        <h1 class="text-2xl font-bold mb-8">হাউস ম্যানেজমেন্ট পোর্টাল</h1>
+        <button onclick="showLogin()" class="w-full bg-emerald-600 text-white py-4 rounded-xl font-bold">ভাড়াটিয়া প্রবেশ</button>
+    </div>
+
+    <div id="loginSection" class="hidden max-w-sm mx-auto mt-10 bg-white p-6 rounded-2xl shadow-sm border">
+        <h2 class="text-xl font-bold mb-4">ভাড়াটিয়া লগইন</h2>
+        <input type="text" id="userId" placeholder="আইডি" class="w-full p-3 border rounded-xl mb-3">
+        <input type="password" id="userPass" placeholder="পাসওয়ার্ড" class="w-full p-3 border rounded-xl mb-4">
+        <button onclick="checkLogin()" class="w-full bg-slate-900 text-white py-3 rounded-xl font-bold">প্রবেশ করুন</button>
+    </div>
+
+    <div id="dashboardContainer" class="hidden max-w-sm mx-auto mt-6">
+        <div id="profileDetails" class="bg-white p-6 rounded-2xl shadow-sm border mb-4 space-y-2 text-slate-700 font-medium"></div>
+
+        <button onclick="toggleRentHistory()" class="w-full bg-slate-800 text-white py-3 rounded-xl font-bold mb-4">📊 ভাড়ার হিসাব দেখুন</button>
+        
+        <div id="rentHistoryGrid" class="hidden grid grid-cols-3 gap-2 mb-4"></div>
+
+        <div id="noticeSection" class="bg-amber-50 p-4 rounded-xl border-l-4 border-amber-500 mb-4">
+            <h3 class="font-bold text-amber-900 text-sm mb-1">📢 নোটিশ</h3>
+            <p id="noticeText" class="text-sm text-slate-700"></p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mb-8">
+            <button onclick="location.reload()" class="bg-slate-800 text-white py-3 rounded-xl font-bold btn-hover">হোম</button>
+            <button onclick="location.reload()" class="bg-slate-800 text-white py-3 rounded-xl font-bold btn-hover">লগআউট</button>
+        </div>
+    </div>
+
+    <div class="max-w-sm mx-auto text-center text-slate-400 text-[10px] mt-10">
+        <p class="text-red-400 font-bold mb-1">⚠️ সার্ভারে মাঝে মধ্যে যান্ত্রিক ত্রুটি হতে পারে, অসুবিধার জন্য দুঃখিত।</p>
+        <p class="font-bold">📍 South Baridhara (D.I.T) Project, Road 12, House 34</p>
+        <p id="liveTime" class="mt-1 font-mono"></p>
+    </div>
+
+    <script>
+        const API_URL = "https://sheetdb.io/api/v1/bhzysdkw0m1jf";
+        
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('liveTime').innerText = "⏰ " + now.toLocaleString('bn-BD');
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        function showLogin() {
+            document.getElementById('landingPage').classList.add('hidden');
+            document.getElementById('loginSection').classList.remove('hidden');
+        }
+
+        async function checkLogin() {
+            const id = document.getElementById('userId').value;
+            const pass = document.getElementById('userPass').value;
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                const user = data.find(u => String(u.ID) === String(id) && String(u.Password) === String(pass));
+                if (user) {
+                    document.getElementById('loginSection').classList.add('hidden');
+                    document.getElementById('dashboardContainer').classList.remove('hidden');
+                    
+                    document.getElementById('profileDetails').innerHTML = `
+                        <p>নাম: <span class="font-bold text-slate-900">${user.Name}</span></p>
+                        <p>ফ্ল্যাট নং: <span class="font-bold text-slate-900">${user.Flat_No}</span></p>
+                        <p>চলতি মাস: <span class="font-bold text-slate-900">${user.Current_Month}</span></p>
+                        <p>ভাড়ার পরিমাণ: <span class="font-bold text-slate-900">${user.Rent_Amount} টাকা</span></p>
+                        <p>স্ট্যাটাস: <span class="px-2 py-0.5 rounded text-white ${user.Status === 'Paid' ? 'bg-emerald-600' : 'bg-red-600'}">${user.Status}</span></p>
+                    `;
+                    document.getElementById('noticeText').innerText = user.Notice || "বর্তমানে কোনো নোটিশ নেই।";
+                    loadRentGrid(user);
+                } else { alert("ভুল আইডি বা পাসওয়ার্ড!"); }
+            } catch (e) { alert("সার্ভার এরর!"); }
+        }
+
+        function toggleRentHistory() {
+            document.getElementById('rentHistoryGrid').classList.toggle('hidden');
+        }
+
+        function loadRentGrid(user) {
+            const grid = document.getElementById('rentHistoryGrid');
+            grid.innerHTML = ""; 
+            const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            months.forEach(m => {
+                const val = user[m];
+                const isPaid = (val && val !== "0" && val !== 0);
+                grid.innerHTML += `
+                    <div class="${isPaid ? 'bg-emerald-600' : 'bg-red-500'} text-white p-2 rounded-lg text-center text-[10px]">
+                        <span class="block opacity-80">${m.substring(0,3)}</span>
+                        <span class="font-bold">${isPaid ? val : 'Unpaid'}</span>
+                    </div>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>
